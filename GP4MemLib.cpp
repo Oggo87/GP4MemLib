@@ -25,6 +25,7 @@ SOFTWARE.
 #include "GP4MemLib.h"
 #include <iomanip>
 #include <sstream>
+#include <vector>
 #include <windows.h>
 
 namespace GP4MemLib {
@@ -66,14 +67,11 @@ namespace GP4MemLib {
 
 	void MemUtils::rerouteFunction(DWORD jumpAtAddress, DWORD targetFunction, std::string functionName, bool debugOutput)
 	{
-		BYTE jmpCode[5] = { 0xe9, 0x0, 0x0, 0x0, 0x0 };
+		rerouteFunction(jumpAtAddress, targetFunction, 5, functionName, debugOutput);
+	}
 
-		// Offset to jump into the re-routed function
-		DWORD jumpOffset = targetFunction - jumpAtAddress - 5;
-
-		// Append the jump offset to the jmp asm instruction code
-		memcpy(&jmpCode[1], &jumpOffset, sizeof(DWORD));
-
+	void MemUtils::rerouteFunction(DWORD jumpAtAddress, DWORD targetFunction, SIZE_T patchSize, std::string functionName, bool debugOutput)
+	{
 		if (debugOutput)
 			OutputDebugStringA(("Rerouting starting at address " + dwordToString(jumpAtAddress) + "\n").c_str());
 
@@ -84,20 +82,16 @@ namespace GP4MemLib {
 			OutputDebugStringA(("Address of " + functionName + ": " + dwordToString(targetFunction) + "\n").c_str());
 
 		// Patch memory to jump
-		patchAddress((LPVOID)jumpAtAddress, (LPBYTE)&jmpCode, sizeof(jmpCode));
-
+		writeBranch(0xe9, jumpAtAddress, targetFunction, patchSize, debugOutput);
 	}
 
 	void MemUtils::injectFunctionCall(DWORD callAtAddress, DWORD targetFunction, std::string functionName, bool debugOutput)
 	{
-		BYTE callCode[5] = { 0xe8, 0x0, 0x0, 0x0, 0x0 };
+		injectFunctionCall(callAtAddress, targetFunction, 5, functionName, debugOutput);
+	}
 
-		// Offset to jump into the target function
-		DWORD callOffset = targetFunction - callAtAddress - 5;
-
-		// Append the call offset to the call asm instruction code
-		memcpy(&callCode[1], &callOffset, sizeof(DWORD));
-
+	void MemUtils::injectFunctionCall(DWORD callAtAddress, DWORD targetFunction, SIZE_T patchSize, std::string functionName, bool debugOutput)
+	{
 		if (debugOutput)
 			OutputDebugStringA(("Injecting call at address " + dwordToString(callAtAddress) + "\n").c_str());
 
@@ -108,8 +102,42 @@ namespace GP4MemLib {
 			OutputDebugStringA(("Address of " + functionName + ": " + dwordToString(targetFunction) + "\n").c_str());
 
 		// Patch memory to inject the call
-		patchAddress((LPVOID)callAtAddress, (LPBYTE)&callCode, sizeof(callCode));
+		writeBranch(0xe8, callAtAddress, targetFunction, patchSize, debugOutput);
+	}
 
+	void MemUtils::writeBranch(BYTE opcode, DWORD atAddress, DWORD targetFunction, SIZE_T patchSize, bool debugOutput)
+	{
+		// The jump or call, then NOPs over the rest of the replaced instruction
+		std::vector<BYTE> code(patchSize < 5 ? 5 : patchSize, 0x90);
+
+		// Offset from the end of the 5-byte instruction to the target
+		DWORD offset = targetFunction - atAddress - 5;
+
+		code[0] = opcode;
+		memcpy(&code[1], &offset, sizeof(DWORD));
+
+		patchAddress((LPVOID)atAddress, code.data(), code.size(), debugOutput);
+	}
+
+	bool MemUtils::bytesMatch(DWORD address, const BYTE* expected, SIZE_T size)
+	{
+		return memcmp(reinterpret_cast<const BYTE*>(address), expected, size) == 0;
+	}
+
+	DWORD MemUtils::callTarget(DWORD address)
+	{
+		const BYTE* code = reinterpret_cast<const BYTE*>(address);
+
+		if (code[0] != 0xe8)
+			return 0;
+
+		// Relative to the end of the 5-byte call
+		return address + 5 + *reinterpret_cast<const DWORD*>(code + 1);
+	}
+
+	bool MemUtils::isCallTo(DWORD address, DWORD function)
+	{
+		return callTarget(address) == function;
 	}
 
 	// Definition of static variables in the RegUtils class

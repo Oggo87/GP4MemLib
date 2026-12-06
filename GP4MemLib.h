@@ -107,6 +107,61 @@ namespace GP4MemLib {
 		static void injectFunctionCall(DWORD callAtAddress, DWORD targetFunction, std::string functionName = "", bool debugOutput = true);
 
 		/**
+		 * @brief Redirects the execution flow to a target function, padding the patch with NOPs.
+		 *
+		 * Same as rerouteFunction, for a jump that replaces an instruction longer than the 5-byte jump.
+		 *
+		 * @param jumpAtAddress The address where the jump should occur.
+		 * @param targetFunction The address of the function to reroute to.
+		 * @param patchSize The total size of the patch, the jump followed by NOPs. Sizes below 5 are treated as 5.
+		 * @param functionName Optional. The name of the function to reroute (used for debugging).
+		 * @param debugOutput Optional. Whether to output debug information.
+		 */
+		static void rerouteFunction(DWORD jumpAtAddress, DWORD targetFunction, SIZE_T patchSize, std::string functionName = "", bool debugOutput = true);
+
+		/**
+		 * @brief Injects a call to a target function at a specified address, padding the patch with NOPs.
+		 *
+		 * Same as injectFunctionCall, for a call that replaces an instruction longer than the 5-byte call.
+		 *
+		 * @param callAtAddress The address where the call instruction should be injected.
+		 * @param targetFunction The address of the function to call.
+		 * @param patchSize The total size of the patch, the call followed by NOPs. Sizes below 5 are treated as 5.
+		 * @param functionName Optional. The name of the function to call (used for debugging).
+		 * @param debugOutput Optional. Whether to output debug information.
+		 */
+		static void injectFunctionCall(DWORD callAtAddress, DWORD targetFunction, SIZE_T patchSize, std::string functionName = "", bool debugOutput = true);
+
+		/**
+		 * @brief Checks whether the bytes at a memory address match the expected ones.
+		 *
+		 * Meant to verify the original code before patching it.
+		 *
+		 * @param address The memory address to check.
+		 * @param expected The expected byte sequence.
+		 * @param size The number of bytes to compare.
+		 * @return True when all bytes match.
+		 */
+		static bool bytesMatch(DWORD address, const BYTE* expected, SIZE_T size);
+
+		/**
+		 * @brief Returns the target of the relative call (E8) at a memory address.
+		 *
+		 * @param address The address of the call instruction.
+		 * @return The address the call goes to, or 0 when the instruction is not a relative call.
+		 */
+		static DWORD callTarget(DWORD address);
+
+		/**
+		 * @brief Checks whether the instruction at a memory address is a relative call (E8) to a given function.
+		 *
+		 * @param address The address of the call instruction.
+		 * @param function The address of the expected target function.
+		 * @return True when the instruction calls that function.
+		 */
+		static bool isCallTo(DWORD address, DWORD function);
+
+		/**
 		 * @brief Converts any given value of type T to a byte pointer (LPBYTE).
 		 *
 		 * @tparam T The type of the input parameter.
@@ -147,6 +202,57 @@ namespace GP4MemLib {
 		static T addressToValue(DWORD address) {
 			return  *reinterpret_cast<T*>(address);
 		}
+
+		/**
+		 * @brief Checks whether the bytes at a memory address match an expected byte array.
+		 *
+		 * @tparam N The size of the array, deduced.
+		 * @param address The memory address to check.
+		 * @param expected The expected byte array.
+		 * @return True when all bytes match.
+		 */
+		template <SIZE_T N>
+		static bool bytesMatch(DWORD address, const BYTE(&expected)[N]) {
+			return bytesMatch(address, expected, N);
+		}
+
+		/**
+		 * @brief Patches the memory at a specific address with a single value of type T.
+		 *
+		 * @tparam T The type of the value.
+		 * @param address The memory address to patch.
+		 * @param value The value to write.
+		 * @param debugOutput Optional. Whether to output debug information.
+		 */
+		template <typename T>
+		static void patchValue(DWORD address, const T& value, bool debugOutput = true) {
+			patchAddress((LPVOID)address, toBytes(value), sizeof(T), debugOutput);
+		}
+
+		/**
+		 * @brief Accesses a field of a structure in memory, by its offset from the structure's base address.
+		 *
+		 * @tparam T The type of the field.
+		 * @param base The base address of the structure.
+		 * @param offset The offset of the field, in bytes.
+		 * @return A reference to the field.
+		 */
+		template <typename T>
+		static T& field(BYTE* base, DWORD offset) {
+			return *reinterpret_cast<T*>(base + offset);
+		}
+
+	private:
+		/**
+		 * @brief Writes a relative jump (E9) or call (E8) to a target, followed by NOPs up to patchSize.
+		 *
+		 * @param opcode The instruction opcode, 0xE9 for a jump or 0xE8 for a call.
+		 * @param atAddress The address where the instruction is written.
+		 * @param targetFunction The address of the target function.
+		 * @param patchSize The total size of the patch. Sizes below 5 are treated as 5.
+		 * @param debugOutput Whether to output debug information.
+		 */
+		static void writeBranch(BYTE opcode, DWORD atAddress, DWORD targetFunction, SIZE_T patchSize, bool debugOutput);
 
 	};
 

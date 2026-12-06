@@ -17,3 +17,8 @@ The library is Doxygen-ready. Docs might be added to this section in the future
 Diego "Öggo" Noriega
 
 ## Version History
+
+* 0.4
+    * Added `bytesMatch`, `callTarget` and `isCallTo` to check the original code before patching
+    * Added `patchValue` to patch a single value, and `field` to access a structure field by its offset
+    * Added `rerouteFunction` and `injectFunctionCall` overloads that pad the patch with NOPs
