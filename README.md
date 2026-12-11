@@ -22,3 +22,4 @@ Diego "Öggo" Noriega
     * Added `bytesMatch`, `callTarget` and `isCallTo` to check the original code before patching
     * Added `patchValue` to patch a single value, and `field` to access a structure field by its offset
     * Added `rerouteFunction` and `injectFunctionCall` overloads that pad the patch with NOPs
+    * Added `patchConditionalJump` to write a conditional jump (`JumpCondition`) to any address

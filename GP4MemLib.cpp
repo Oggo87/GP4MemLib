@@ -82,7 +82,9 @@ namespace GP4MemLib {
 			OutputDebugStringA(("Address of " + functionName + ": " + dwordToString(targetFunction) + "\n").c_str());
 
 		// Patch memory to jump
-		writeBranch(0xe9, jumpAtAddress, targetFunction, patchSize, debugOutput);
+		const BYTE opcode[] = { 0xe9 };
+
+		writeBranch(opcode, sizeof(opcode), jumpAtAddress, targetFunction, patchSize, debugOutput);
 	}
 
 	void MemUtils::injectFunctionCall(DWORD callAtAddress, DWORD targetFunction, std::string functionName, bool debugOutput)
@@ -102,19 +104,33 @@ namespace GP4MemLib {
 			OutputDebugStringA(("Address of " + functionName + ": " + dwordToString(targetFunction) + "\n").c_str());
 
 		// Patch memory to inject the call
-		writeBranch(0xe8, callAtAddress, targetFunction, patchSize, debugOutput);
+		const BYTE opcode[] = { 0xe8 };
+
+		writeBranch(opcode, sizeof(opcode), callAtAddress, targetFunction, patchSize, debugOutput);
 	}
 
-	void MemUtils::writeBranch(BYTE opcode, DWORD atAddress, DWORD targetFunction, SIZE_T patchSize, bool debugOutput)
+	void MemUtils::patchConditionalJump(DWORD jumpAtAddress, JumpCondition condition, DWORD target, SIZE_T patchSize, std::string targetName, bool debugOutput)
 	{
-		// The jump or call, then NOPs over the rest of the replaced instruction
-		std::vector<BYTE> code(patchSize < 5 ? 5 : patchSize, 0x90);
+		if (debugOutput)
+			OutputDebugStringA(("Conditional jump at address " + dwordToString(jumpAtAddress) + " to " + (targetName == "" ? "target" : targetName) + ": " + dwordToString(target) + "\n").c_str());
 
-		// Offset from the end of the 5-byte instruction to the target
-		DWORD offset = targetFunction - atAddress - 5;
+		const BYTE opcode[] = { 0x0f, condition };
 
-		code[0] = opcode;
-		memcpy(&code[1], &offset, sizeof(DWORD));
+		writeBranch(opcode, sizeof(opcode), jumpAtAddress, target, patchSize, debugOutput);
+	}
+
+	void MemUtils::writeBranch(const BYTE* opcode, SIZE_T opcodeSize, DWORD atAddress, DWORD target, SIZE_T patchSize, bool debugOutput)
+	{
+		SIZE_T branchSize = opcodeSize + sizeof(DWORD);
+
+		// The branch, then NOPs over the rest of the replaced instructions
+		std::vector<BYTE> code(patchSize < branchSize ? branchSize : patchSize, 0x90);
+
+		// Offset from the end of the branch to the target
+		DWORD offset = target - atAddress - branchSize;
+
+		memcpy(&code[0], opcode, opcodeSize);
+		memcpy(&code[opcodeSize], &offset, sizeof(DWORD));
 
 		patchAddress((LPVOID)atAddress, code.data(), code.size(), debugOutput);
 	}

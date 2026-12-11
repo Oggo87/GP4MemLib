@@ -133,6 +133,28 @@ namespace GP4MemLib {
 		static void injectFunctionCall(DWORD callAtAddress, DWORD targetFunction, SIZE_T patchSize, std::string functionName = "", bool debugOutput = true);
 
 		/**
+		 * @brief Conditions of the 6-byte conditional jumps (0F 80 .. 0F 8F), as their second opcode byte.
+		 */
+		enum JumpCondition : BYTE
+		{
+			JO = 0x80, JNO = 0x81, JB = 0x82, JAE = 0x83, JZ = 0x84, JNZ = 0x85, JBE = 0x86, JA = 0x87,
+			JS = 0x88, JNS = 0x89, JP = 0x8a, JNP = 0x8b, JL = 0x8c, JGE = 0x8d, JLE = 0x8e, JG = 0x8f
+		};
+
+		/**
+		 * @brief Writes a conditional jump (0F 8x rel32) to a target, padding the patch with NOPs.
+		 *
+		 * @param jumpAtAddress The address where the jump is written.
+		 * @param condition The jump condition.
+		 * @param target The address to jump to.
+		 * @param patchSize Optional. The total size of the patch, the jump followed by NOPs. Sizes below 6 are treated as 6.
+		 * @param targetName Optional. The name of the target (used for debugging).
+		 * @param debugOutput Optional. Whether to output debug information.
+		 */
+		static void patchConditionalJump(DWORD jumpAtAddress, JumpCondition condition, DWORD target, SIZE_T patchSize = 6,
+			std::string targetName = "", bool debugOutput = true);
+
+		/**
 		 * @brief Checks whether the bytes at a memory address match the expected ones.
 		 *
 		 * Meant to verify the original code before patching it.
@@ -244,15 +266,16 @@ namespace GP4MemLib {
 
 	private:
 		/**
-		 * @brief Writes a relative jump (E9) or call (E8) to a target, followed by NOPs up to patchSize.
+		 * @brief Writes a relative branch to a target, followed by NOPs up to patchSize.
 		 *
-		 * @param opcode The instruction opcode, 0xE9 for a jump or 0xE8 for a call.
+		 * @param opcode The opcode bytes: E9 for a jump, E8 for a call, 0F 8x for a conditional jump.
+		 * @param opcodeSize The number of opcode bytes.
 		 * @param atAddress The address where the instruction is written.
-		 * @param targetFunction The address of the target function.
-		 * @param patchSize The total size of the patch. Sizes below 5 are treated as 5.
+		 * @param target The address of the target.
+		 * @param patchSize The total size of the patch. Sizes below the branch size are treated as the branch size.
 		 * @param debugOutput Whether to output debug information.
 		 */
-		static void writeBranch(BYTE opcode, DWORD atAddress, DWORD targetFunction, SIZE_T patchSize, bool debugOutput);
+		static void writeBranch(const BYTE* opcode, SIZE_T opcodeSize, DWORD atAddress, DWORD target, SIZE_T patchSize, bool debugOutput);
 
 	};
 
